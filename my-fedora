@@ -1,0 +1,114 @@
+#!/bin/bash
+
+# 检测可用的终端模拟器
+detect_terminal() {
+    # 检查是否在图形环境中
+    if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+        echo "none"
+        return
+    fi
+    
+    if command -v gnome-terminal &>/dev/null; then
+        echo "gnome-terminal"
+    elif command -v konsole &>/dev/null; then
+        echo "konsole"
+    elif command -v xfce4-terminal &>/dev/null; then
+        echo "xfce4-terminal"
+    elif command -v xterm &>/dev/null; then
+        echo "xterm"
+    elif command -v tilix &>/dev/null; then
+        echo "tilix"
+    elif command -v terminator &>/dev/null; then
+        echo "terminator"
+    elif command -v mate-terminal &>/dev/null; then
+        echo "mate-terminal"
+    elif command -v lxterminal &>/dev/null; then
+        echo "lxterminal"
+    else
+        echo "none"
+    fi
+}
+
+# 获取真实用户（如果是 sudo 运行）
+get_real_user() {
+    if [ -n "$SUDO_USER" ]; then
+        echo "$SUDO_USER"
+    else
+        echo "$USER"
+    fi
+}
+
+# 在新终端中打开容器
+TERMINAL=$(detect_terminal)
+REAL_USER=$(get_real_user)
+
+if [ "$TERMINAL" = "none" ]; then
+    # 如果没有图形终端，直接在当前终端运行
+    echo "正在进入容器: my-fedora"
+    sg lxd -c "lxc exec my-fedora -- /bin/bash"
+else
+    # 如果是 root 用户运行，需要以普通用户身份启动终端
+    if [ "$EUID" -eq 0 ] && [ -n "$SUDO_USER" ]; then
+        # 获取普通用户的 XDG_RUNTIME_DIR
+        USER_UID=$(id -u "$SUDO_USER")
+        export XDG_RUNTIME_DIR="/run/user/$USER_UID"
+        
+        # 以普通用户身份运行终端
+        case "$TERMINAL" in
+            gnome-terminal)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" gnome-terminal --title="Fedora Container" -- bash -c "sg lxd -c 'lxc exec my-fedora -- /bin/bash'" 2>/dev/null &
+                ;;
+            konsole)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" konsole --hold --title "Fedora Container" -e sg lxd -c "lxc exec my-fedora -- /bin/bash" &
+                ;;
+            xfce4-terminal)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" xfce4-terminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            tilix)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" tilix --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            terminator)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" terminator --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            mate-terminal)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" mate-terminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            lxterminal)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" lxterminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            xterm)
+                sudo -u "$SUDO_USER" DISPLAY="$DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" xterm -title "Fedora Container" -e bash -c "sg lxd -c 'lxc exec my-fedora -- /bin/bash'" 2>/dev/null &
+                ;;
+        esac
+    else
+        # 普通用户直接运行
+        case "$TERMINAL" in
+            gnome-terminal)
+                gnome-terminal --title="Fedora Container" -- bash -c "sg lxd -c 'lxc exec my-fedora -- /bin/bash'" 2>/dev/null &
+                ;;
+            konsole)
+                konsole --hold --title "Fedora Container" -e sg lxd -c "lxc exec my-fedora -- /bin/bash" &
+                ;;
+            xfce4-terminal)
+                xfce4-terminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            tilix)
+                tilix --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            terminator)
+                terminator --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            mate-terminal)
+                mate-terminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            lxterminal)
+                lxterminal --title="Fedora Container" -e "bash -c \"sg lxd -c 'lxc exec my-fedora -- /bin/bash'\"" 2>/dev/null &
+                ;;
+            xterm)
+                xterm -title "Fedora Container" -e bash -c "sg lxd -c 'lxc exec my-fedora -- /bin/bash'" 2>/dev/null &
+                ;;
+        esac
+    fi
+    
+    echo "✓ 已在新终端窗口中打开 my-fedora 容器"
+fi

@@ -1,0 +1,71 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y dpkg-dev debhelper
+    
+    - name: Build .deb package
+      run: |
+        # 构建 .deb 包的命令
+        echo "Building package..."
+    
+    - name: Upload artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: multi-system-deb
+        path: multi-system_*.deb
+
+  test-installation:
+    needs: build-deb
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Download package
+      uses: actions/download-artifact@v3
+      with:
+        name: multi-system-deb
+    
+    - name: Install LXD
+      run: |
+        sudo snap install lxd
+        sudo lxd init --auto
+        sudo usermod -aG lxd $USER
+    
+    - name: Install package
+      run: |
+        sudo apt install -y ./multi-system_*.deb
+    
+    - name: Run tests
+      run: |
+        sg lxd -c "bash test-installation.sh"
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Run ShellCheck
+      run: |
+        sudo apt-get install -y shellcheck
+        find . -name "*.sh" -exec shellcheck {} \;
